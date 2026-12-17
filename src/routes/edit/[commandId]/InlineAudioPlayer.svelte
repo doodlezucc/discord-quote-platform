@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { volume } from '$lib/client-state/variables.svelte';
-	import { useAnimationFrame } from '$lib/components/animation-frame.svelte';
 	import Duration, { convertSecondsToDuration } from '$lib/components/Duration.svelte';
 	import IconButton from '$lib/components/IconButton.svelte';
 	import Slider from '$lib/components/Slider.svelte';
@@ -9,37 +8,21 @@
 
 	interface Props {
 		src: string;
+		onInteracted: () => void;
 	}
 
-	let { src }: Props = $props();
-
-	let inferCurrentTime = $state(false);
-	let startTime = $state<number>(0);
-	let startTimestamp = $state<number>(0);
-	let currentTime = $state<number>(0);
+	let { src, onInteracted }: Props = $props();
 
 	let audioPaused = $state(true);
 	let audioCurrentTime = $state<number>(0);
 	let audioDuration = $state<number>(0.01);
 
 	$effect(() => {
-		inferCurrentTime = false;
-		currentTime = audioCurrentTime;
-	});
-
-	function onPlaybackStart() {
-		startTime = audioCurrentTime;
-		startTimestamp = performance.now();
-		inferCurrentTime = true;
-	}
-
-	useAnimationFrame(() => {
-		if (inferCurrentTime) {
-			currentTime = startTime + (performance.now() - startTimestamp) / 1000;
-		}
+		if (!audioPaused) onInteracted();
 	});
 
 	function onKeyDown(ev: KeyboardEvent) {
+		onInteracted();
 		if (ev.key === 'ArrowLeft') {
 			ev.preventDefault();
 			audioCurrentTime = Math.max(audioCurrentTime - 5, 0);
@@ -64,13 +47,16 @@
 		{audioPaused ? 'Play' : 'Pause'}
 	</IconButton>
 
-	<span aria-label="Current playback time"><Duration seconds={currentTime} /></span>
+	<span aria-label="Current playback time"><Duration seconds={audioCurrentTime} /></span>
 
 	<Slider
-		value={currentTime}
+		value={audioCurrentTime}
 		max={audioDuration}
 		describeValue={convertSecondsToDuration}
-		onchange={(value) => (audioCurrentTime = value)}
+		onchange={(value) => {
+			audioCurrentTime = value;
+			onInteracted();
+		}}
 		background="dark"
 	/>
 
@@ -78,7 +64,6 @@
 
 	<audio
 		{src}
-		onplaying={onPlaybackStart}
 		bind:paused={audioPaused}
 		bind:currentTime={audioCurrentTime}
 		bind:duration={audioDuration}
@@ -90,6 +75,7 @@
 	@use '$lib/style/scheme';
 
 	.audio {
+		align-self: center;
 		display: flex;
 		align-items: center;
 		background-color: scheme.color('shade-2');
